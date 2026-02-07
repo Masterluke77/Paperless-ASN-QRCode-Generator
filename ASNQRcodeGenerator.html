@@ -1,0 +1,1016 @@
+<!doctype html>
+<html lang="de" class="h-full">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ASN QR Label Generator</title>
+
+  <!-- Tailwind (CDN) -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>tailwind.config = { darkMode: 'class' };</script>
+
+  <!-- AlpineJS -->
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+
+  <!-- QR (SVG) -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <style>
+    @page { size: A4; margin: 0; }
+
+    :root{
+      --sheet-w: 210mm;
+      --sheet-h: 297mm;
+
+      --label-w: 25.4mm;
+      --label-h: 10mm;
+
+      --gap-x: 0mm;
+      --gap-y: 0mm;
+
+      --pad-x: 16.1mm;
+      --pad-y: 13.5mm;
+
+      --offset-x: 0mm;
+      --offset-y: 0mm;
+
+      --qr-mm: 8mm;          /* side-mode: manual; stack-mode: auto per-label */
+      --text-size: 6.5pt;
+
+      --cols: 7;
+      --rows: 27;
+    }
+
+    .sheet {
+      width: var(--sheet-w);
+      height: var(--sheet-h);
+      box-sizing: border-box;
+      padding-left: calc(var(--pad-x) + var(--offset-x));
+      padding-top:  calc(var(--pad-y) + var(--offset-y));
+      overflow: hidden;
+      background: white;
+    }
+
+    .label-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--cols), var(--label-w));
+      grid-template-rows: repeat(var(--rows), var(--label-h));
+      column-gap: var(--gap-x);
+      row-gap: var(--gap-y);
+    }
+
+    .label {
+      width: var(--label-w);
+      height: var(--label-h);
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.6mm; /* used in auto-QR sizing */
+    }
+
+    .label-inner {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      gap: 0.6mm; /* used in auto-QR sizing */
+      overflow: hidden;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .layout-stack { flex-direction: column; }
+    .layout-side  { flex-direction: row; }
+
+    .qr-svg {
+      width: var(--qr-mm);
+      height: var(--qr-mm);
+      display: block;
+      flex: 0 0 auto;
+    }
+
+    .text-block {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.4mm; /* used in auto-QR sizing */
+      min-width: 0;
+    }
+
+    .label-text {
+      font-size: var(--text-size);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .t-center { text-align: center; align-items: center; }
+    .t-left   { text-align: left;   align-items: flex-start; }
+    .t-right  { text-align: right;  align-items: flex-end; }
+
+    /* SCALE-TRUE PREVIEW AREA */
+    .preview-viewport {
+      overflow: hidden; /* auto-fit height */
+      border: 1px solid rgb(226 232 240);
+      background: rgb(248 250 252);
+      border-radius: 16px;
+      padding: 12px;
+    }
+
+    .preview-stage {
+      display: inline-block;
+      background: white;
+      border: 1px solid rgb(226 232 240);
+      border-radius: 12px;
+      padding: 8px;
+    }
+
+    .ruler {
+      height: 6px;
+      width: 50mm; /* calibration */
+      border-radius: 999px;
+      background: black;
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { margin: 0; background: white !important; }
+    }
+
+    input:focus, select:focus, button:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+      border-color: rgba(59,130,246,0.8);
+    }
+  </style>
+</head>
+
+<body class="h-full bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
+<div x-data="asnApp()" x-init="init()" class="min-h-screen">
+  <!-- Header -->
+  <div class="no-print max-w-6xl mx-auto px-4 pt-6 pb-4">
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
+      <div>
+        <h1 class="text-2xl md:text-3xl font-semibold tracking-tight" x-text="t('title')"></h1>
+        <p class="text-sm text-slate-600 dark:text-slate-300 mt-1" x-text="t('subtitle')"></p>
+      </div>
+
+      <div class="flex flex-wrap gap-2 items-center">
+        <!-- Language -->
+        <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200
+                    dark:bg-slate-900 dark:border-slate-700">
+          <span class="text-xs text-slate-600 dark:text-slate-300" x-text="t('language')"></span>
+          <select
+            class="text-sm rounded-lg border border-slate-200 bg-white px-2 py-1
+                   dark:bg-slate-950 dark:border-slate-700"
+            x-model="lang"
+            @change="onLangChange()">
+            <option value="de">DE</option>
+            <option value="en">EN</option>
+          </select>
+        </div>
+
+        <button
+          class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 transition
+                 dark:bg-slate-900 dark:border-slate-700 dark:hover:bg-slate-800"
+          @click="toggleTheme()"
+          x-text="theme === 'dark' ? t('themeDark') : t('themeLight')">
+        </button>
+
+        <button
+          class="px-4 py-2 rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition
+                 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-white"
+          @click="regenerate()"
+          x-text="t('regenerate')"></button>
+
+        <button
+          class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 transition
+                 dark:bg-slate-900 dark:border-slate-700 dark:hover:bg-slate-800"
+          @click="printNow()"
+          x-text="t('print')"></button>
+
+        <button
+          class="px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 transition
+                 dark:bg-slate-900 dark:border-slate-700 dark:hover:bg-slate-800"
+          @click="copyLink()"
+          x-text="t('copyLink')"></button>
+      </div>
+    </div>
+
+    <div class="mt-3 text-sm">
+      <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white border border-slate-200
+                   dark:bg-slate-900 dark:border-slate-700">
+        <span class="w-2 h-2 rounded-full" :class="dirty ? 'bg-amber-500' : 'bg-emerald-500'"></span>
+        <span x-text="dirty ? t('dirty') : statusText()"></span>
+      </span>
+    </div>
+  </div>
+
+  <div class="no-print max-w-6xl mx-auto px-4 pb-8">
+    <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+      <!-- Controls -->
+      <div class="lg:col-span-2">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4
+                    dark:bg-slate-900 dark:border-slate-700">
+          <h2 class="text-base font-semibold" x-text="t('settings')"></h2>
+
+          <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <label class="block sm:col-span-2">
+              <div class="text-sm font-medium" x-text="t('preset')"></div>
+              <select
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                       dark:bg-slate-950 dark:border-slate-700"
+                x-model="presetId" @change="applyPreset(); onChange()">
+                <template x-for="p in presets" :key="p.id">
+                  <option :value="p.id" x-text="p.name"></option>
+                </template>
+                <option value="custom" x-text="t('custom')"></option>
+              </select>
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-1" x-text="presetHint()"></div>
+            </label>
+
+            <label class="block">
+              <div class="text-sm font-medium" x-text="t('startNumber')"></div>
+              <input
+                type="number" min="1" step="1"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                       dark:bg-slate-950 dark:border-slate-700"
+                x-model.number="start" @input="onChange()" />
+              <div class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                <span x-text="t('range')"></span>:
+                <span class="font-mono" x-text="start"></span> –
+                <span class="font-mono" x-text="start + (cols*rows - 1)"></span>
+              </div>
+            </label>
+
+            <label class="block">
+              <div class="text-sm font-medium" x-text="t('prefix')"></div>
+              <input
+                type="text"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                       dark:bg-slate-950 dark:border-slate-700"
+                x-model="prefix" @input="onChange()" />
+            </label>
+
+            <label class="block">
+              <div class="text-sm font-medium" x-text="t('leadingZeros')"></div>
+              <input
+                type="number" min="0" max="12" step="1"
+                class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                       dark:bg-slate-950 dark:border-slate-700"
+                x-model.number="zeros" @input="onChange()" />
+            </label>
+
+            <label class="block">
+              <div class="text-sm font-medium" x-text="t('border')"></div>
+              <label class="mt-2 flex items-center gap-2 select-none">
+                <input type="checkbox" class="h-4 w-4" x-model="border" @change="onChange()" />
+                <span class="text-sm text-slate-700 dark:text-slate-200" x-text="t('showBorder')"></span>
+              </label>
+            </label>
+          </div>
+
+          <!-- Layout -->
+          <div class="mt-5 border-t border-slate-200 dark:border-slate-700 pt-4">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-semibold" x-text="t('labelLayout')"></h3>
+              <label class="flex items-center gap-2 select-none">
+                <input type="checkbox" class="h-4 w-4" x-model="autoRefresh" @change="onChange(false)" />
+                <span class="text-sm font-medium" x-text="t('autoRefresh')"></span>
+              </label>
+            </div>
+
+            <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <label class="block sm:col-span-2">
+                <div class="text-sm font-medium" x-text="t('arrangement')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="layoutMode" @change="onLayoutChange()">
+                  <option value="stack" x-text="t('stack')"></option>
+                  <option value="side" x-text="t('side')"></option>
+                </select>
+                <div class="text-xs text-slate-500 dark:text-slate-400 mt-1" x-text="t('stackNote')"></div>
+              </label>
+
+              <label class="block sm:col-span-2">
+                <div class="text-sm font-medium" x-text="t('textPosition')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="textPos" @change="onChange()">
+                  <option value="after"  x-text="layoutMode === 'side' ? t('textRight') : t('textBottom')"></option>
+                  <option value="before" x-text="layoutMode === 'side' ? t('textLeft')  : t('textTop')"></option>
+                </select>
+              </label>
+
+              <label class="block">
+                <div class="text-sm font-medium" x-text="t('textLine1')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="line1" @change="onChange()">
+                  <template x-for="o in textOptions" :key="o.id">
+                    <option :value="o.id" x-text="o.name[lang]"></option>
+                  </template>
+                </select>
+              </label>
+
+              <label class="block">
+                <div class="text-sm font-medium" x-text="t('textLine2')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="line2" @change="onChange()">
+                  <template x-for="o in textOptions" :key="o.id">
+                    <option :value="o.id" x-text="o.name[lang]"></option>
+                  </template>
+                </select>
+              </label>
+
+              <!-- Separator dropdown -->
+              <label class="block">
+                <div class="text-sm font-medium" x-text="t('separator')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="sepChoice" @change="applySeparator(); onChange()">
+                  <option value="none" x-text="t('noSeparator')"></option>
+                  <option value="-">-</option>
+                  <option value=".">.</option>
+                  <option value=",">,</option>
+                  <option value=":">:</option>
+                  <option value="custom" x-text="t('custom')"></option>
+                </select>
+              </label>
+
+              <label class="block" x-show="sepChoice === 'custom'">
+                <div class="text-sm font-medium" x-text="t('customSeparator')"></div>
+                <input
+                  type="text" maxlength="5"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="sep" @input="onChange()" />
+              </label>
+
+              <label class="block">
+                <div class="text-sm font-medium" x-text="t('textSize')"></div>
+                <input
+                  type="number" step="0.1" min="4" max="12"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="textSizePt"
+                  @input="applyCssVars(); onChange(false)" />
+              </label>
+
+              <label class="block sm:col-span-2">
+                <div class="text-sm font-medium" x-text="t('textAlignSide')"></div>
+                <select
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model="textAlign" @change="onChange()">
+                  <option value="left" x-text="t('left')"></option>
+                  <option value="center" x-text="t('center')"></option>
+                  <option value="right" x-text="t('right')"></option>
+                </select>
+              </label>
+            </div>
+          </div>
+
+          <!-- Geometry -->
+          <div class="mt-5 border-t border-slate-200 dark:border-slate-700 pt-4">
+            <h3 class="text-sm font-semibold" x-text="t('sheetGeometry')"></h3>
+
+            <div class="mt-3 grid grid-cols-2 gap-3">
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('cols')"></div>
+                <input
+                  type="number" min="1" step="1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="cols" @input="applyCssVars(); onChange()" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('rows')"></div>
+                <input
+                  type="number" min="1" step="1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="rows" @input="applyCssVars(); onChange()" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('labelW')"></div>
+                <input
+                  type="number" step="0.1" min="5"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="labelW" @input="applyCssVars(); onChange()" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('labelH')"></div>
+                <input
+                  type="number" step="0.1" min="5"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="labelH" @input="applyCssVars(); onChange()" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('padX')"></div>
+                <input
+                  type="number" step="0.1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="padX" @input="applyCssVars(); onChange(false)" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('padY')"></div>
+                <input
+                  type="number" step="0.1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="padY" @input="applyCssVars(); onChange(false)" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('offsetX')"></div>
+                <input
+                  type="number" step="0.1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="offsetX" @input="applyCssVars(); onChange(false)" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('offsetY')"></div>
+                <input
+                  type="number" step="0.1"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="offsetY" @input="applyCssVars(); onChange(false)" />
+              </label>
+
+              <label class="block">
+                <div class="text-xs text-slate-600 dark:text-slate-400" x-text="t('qrSide')"></div>
+                <input
+                  type="number" step="0.1" min="5" max="25"
+                  class="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 bg-white
+                         dark:bg-slate-950 dark:border-slate-700"
+                  x-model.number="qrMmManual" @input="onChange(false)" />
+              </label>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Preview -->
+      <div class="lg:col-span-3">
+        <div class="bg-white border border-slate-200 rounded-2xl shadow-sm p-4
+                    dark:bg-slate-900 dark:border-slate-700">
+          <div class="flex items-center justify-between gap-3">
+            <h2 class="text-base font-semibold" x-text="t('previewTitle')"></h2>
+            <div class="text-xs text-slate-500 dark:text-slate-400" x-text="t('previewNote')"></div>
+          </div>
+
+          <div class="mt-4 preview-viewport dark:border-slate-700 dark:bg-slate-950" x-ref="previewViewport">
+            <div class="preview-stage dark:border-slate-700 dark:bg-slate-900" x-ref="previewStage">
+              <div class="flex items-center justify-between gap-3 mb-3">
+                <div>
+                  <div class="text-xs text-slate-600 dark:text-slate-300" x-text="t('calibrate')"></div>
+                  <div class="mt-1 ruler"></div>
+                </div>
+                <div class="text-xs text-slate-500 dark:text-slate-400" x-text="t('calibrateHint')"></div>
+              </div>
+
+              <!-- Preview is ALWAYS max 4x4 -->
+              <div class="label-grid" x-ref="previewGrid"></div>
+            </div>
+          </div>
+
+          <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+            <div class="text-slate-600 dark:text-slate-300">
+              <span x-text="t('nextStarts')"></span>:
+              <span class="font-mono font-semibold" x-text="start + (cols*rows)"></span>
+            </div>
+            <button class="px-3 py-2 rounded-xl bg-blue-600 text-white hover:bg-blue-500 transition"
+                    @click="start = start + (cols*rows); onChange()">
+              +<span x-text="cols*rows"></span> <span x-text="t('nextSheet')"></span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- PRINT SHEET -->
+  <div class="sheet mx-auto">
+    <div class="label-grid" id="labelGrid"></div>
+  </div>
+</div>
+
+<script>
+function asnApp(){
+  return {
+    // ===== i18n =====
+    lang: "de",
+    dict: {
+      de: {
+        title: "ASN QR Label Generator",
+        subtitle: "Vorschau ist maßstabsgetreu, wenn die 50-mm-Leiste exakt 50 mm misst (Browser-Zoom).",
+        language: "Sprache",
+        themeDark: "Theme: Dark",
+        themeLight: "Theme: Light",
+        regenerate: "Neu generieren",
+        print: "Drucken",
+        copyLink: "Link kopieren",
+        dirty: "Änderungen noch nicht gerendert",
+        settings: "Einstellungen",
+        preset: "Preset",
+        custom: "Custom (manuell)",
+        startNumber: "Start-Nummer",
+        range: "Bereich",
+        prefix: "Prefix",
+        leadingZeros: "Führende Nullen",
+        border: "Border",
+        showBorder: "Border anzeigen",
+        labelLayout: "Label-Layout",
+        autoRefresh: "Auto-Refresh",
+        arrangement: "Anordnung",
+        stack: "Untereinander",
+        side: "Nebeneinander",
+        stackNote: "Bei „Untereinander“ wird die QR-Größe automatisch so angepasst, dass nichts abgeschnitten wird.",
+        textPosition: "Position Text relativ zum QR",
+        textRight: "Text rechts",
+        textLeft: "Text links",
+        textTop: "Text oben",
+        textBottom: "Text unten",
+        textLine1: "Text Zeile 1",
+        textLine2: "Text Zeile 2",
+        separator: "Separator",
+        noSeparator: "(keinen)",
+        customSeparator: "Custom Separator",
+        textSize: "Textgröße (pt)",
+        textAlignSide: "Text-Ausrichtung (bei Nebeneinander)",
+        left: "Links",
+        center: "Zentriert",
+        right: "Rechts",
+        sheetGeometry: "Bogen / Maße",
+        cols: "Spalten",
+        rows: "Zeilen",
+        labelW: "Label Breite (mm)",
+        labelH: "Label Höhe (mm)",
+        padX: "Pad X (mm)",
+        padY: "Pad Y (mm)",
+        offsetX: "Offset X (mm)",
+        offsetY: "Offset Y (mm)",
+        qrSide: "QR Größe (mm) (nur „Nebeneinander“)",
+        previewTitle: "Vorschau (1:1 nach Kalibrierung)",
+        previewNote: "Zeigt maximal 4×4 Labels",
+        calibrate: "Kalibrierung: Leiste muss 50 mm sein",
+        calibrateHint: "Browser-Zoom anpassen bis die Leiste 50 mm ist",
+        nextStarts: "Nächster Satz startet bei",
+        nextSheet: "(nächster Bogen)"
+      },
+      en: {
+        title: "ASN QR Label Generator",
+        subtitle: "Preview is 1:1 when the 50 mm bar measures exactly 50 mm (adjust browser zoom).",
+        language: "Language",
+        themeDark: "Theme: Dark",
+        themeLight: "Theme: Light",
+        regenerate: "Regenerate",
+        print: "Print",
+        copyLink: "Copy link",
+        dirty: "Changes not rendered yet",
+        settings: "Settings",
+        preset: "Preset",
+        custom: "Custom (manual)",
+        startNumber: "Start number",
+        range: "Range",
+        prefix: "Prefix",
+        leadingZeros: "Leading zeros",
+        border: "Border",
+        showBorder: "Show border",
+        labelLayout: "Label layout",
+        autoRefresh: "Auto-refresh",
+        arrangement: "Arrangement",
+        stack: "Stacked",
+        side: "Side-by-side",
+        stackNote: "In “Stacked”, QR size is auto-fitted so it never gets clipped.",
+        textPosition: "Text position relative to QR",
+        textRight: "Text right",
+        textLeft: "Text left",
+        textTop: "Text top",
+        textBottom: "Text bottom",
+        textLine1: "Text line 1",
+        textLine2: "Text line 2",
+        separator: "Separator",
+        noSeparator: "(none)",
+        customSeparator: "Custom separator",
+        textSize: "Text size (pt)",
+        textAlignSide: "Text align (side-by-side)",
+        left: "Left",
+        center: "Center",
+        right: "Right",
+        sheetGeometry: "Sheet / geometry",
+        cols: "Columns",
+        rows: "Rows",
+        labelW: "Label width (mm)",
+        labelH: "Label height (mm)",
+        padX: "Pad X (mm)",
+        padY: "Pad Y (mm)",
+        offsetX: "Offset X (mm)",
+        offsetY: "Offset Y (mm)",
+        qrSide: "QR size (mm) (side-by-side only)",
+        previewTitle: "Preview (1:1 after calibration)",
+        previewNote: "Shows up to 4×4 labels",
+        calibrate: "Calibration: bar must be 50 mm",
+        calibrateHint: "Adjust browser zoom until the bar is 50 mm",
+        nextStarts: "Next batch starts at",
+        nextSheet: "(next sheet)"
+      }
+    },
+    t(key){ return (this.dict[this.lang] && this.dict[this.lang][key]) ? this.dict[this.lang][key] : key; },
+    onLangChange(){
+      localStorage.setItem("lang", this.lang);
+      // No need to re-render, but we do to ensure any dynamic text sizes/layout stay consistent
+      this.regenerate();
+    },
+
+    // ===== Theme =====
+    theme: "light",
+    initTheme(){
+      const saved = localStorage.getItem("theme");
+      this.theme = (saved === "dark" || saved === "light") ? saved : "light";
+      document.documentElement.classList.toggle("dark", this.theme === "dark");
+    },
+    toggleTheme(){
+      this.theme = (this.theme === "dark") ? "light" : "dark";
+      localStorage.setItem("theme", this.theme);
+      document.documentElement.classList.toggle("dark", this.theme === "dark");
+      if (this.border) this.regenerate();
+    },
+
+    // ===== presets =====
+    presets: [
+      { id:"L4731REV-25", name:"Avery L4731REV-25 — 25,4×10 mm — 189/sheet", labelW:25.4, labelH:10.0, cols:7, rows:27, padX:16.1, padY:13.5 },
+      { id:"L4730REV-25", name:"Avery L4730REV-25 — 17,8×10 mm — 270/sheet", labelW:17.8, labelH:10.0, cols:9, rows:30, padX:0, padY:0 },
+      { id:"L4732REV-25", name:"Avery L4732REV-25 — 35,6×16,9 mm — 80/sheet",  labelW:35.6, labelH:16.9, cols:4, rows:20, padX:0, padY:0 },
+      { id:"L4736REV-25", name:"Avery L4736REV-25 — 45,7×21,2 mm — 48/sheet",  labelW:45.7, labelH:21.2, cols:4, rows:12, padX:0, padY:0 },
+      { id:"L4737REV-25", name:"Avery L4737REV-25 — 63,5×29,6 mm — 27/sheet",  labelW:63.5, labelH:29.6, cols:3, rows:9,  padX:0, padY:0 },
+      { id:"L7651-25",    name:"Avery L7651-25 — 38,1×21,2 mm — 65/sheet",      labelW:38.1, labelH:21.2, cols:5, rows:13, padX:0, padY:0 },
+    ],
+    presetId: "L4731REV-25",
+
+    // ===== content =====
+    start: 1,
+    prefix: "ASN",
+    zeros: 0,
+
+    // separator dropdown + optional custom
+    sepChoice: "none",
+    sep: "",
+
+    // layout
+    layoutMode: "stack",  // stack | side
+    textPos: "after",     // before | after
+    line1: "number",
+    line2: "none",
+    textSizePt: 6.5,
+    textAlign: "left",
+
+    // side-mode QR size
+    qrMmManual: 8.0,
+
+    border: false,
+    autoRefresh: true,
+    dirty: false,
+
+    textOptions: [
+      {id:"none",           name:{de:"(keine)", en:"(none)"}},
+      {id:"prefix",         name:{de:"Prefix", en:"Prefix"}},
+      {id:"number",         name:{de:"Nummer", en:"Number"}},
+      {id:"prefix_number",  name:{de:"Prefix · Nummer", en:"Prefix · Number"}},
+      {id:"number_prefix",  name:{de:"Nummer · Prefix", en:"Number · Prefix"}},
+      {id:"full",           name:{de:"Prefix+Nummer (ohne Sep)", en:"Prefix+Number (no sep)"}},
+    ],
+
+    // geometry
+    cols: 7, rows: 27,
+    labelW: 25.4, labelH: 10.0,
+    padX: 16.1, padY: 13.5,
+    offsetX: 0, offsetY: 0,
+    gapX: 0, gapY: 0,
+
+    init(){
+      // language
+      const savedLang = localStorage.getItem("lang");
+      this.lang = (savedLang === "de" || savedLang === "en") ? savedLang : "de";
+
+      this.initTheme();
+      this.applyPreset(false);
+      this.applyCssVars();
+      this.regenerate();
+    },
+
+    statusText(){
+      return `Rendered: ${this.start}–${this.start + (this.cols*this.rows - 1)} (${this.cols*this.rows})`;
+    },
+
+    presetHint(){
+      if (this.presetId === "custom") return this.lang === "de" ? "Custom: Maße/Anzahl manuell." : "Custom: manual geometry.";
+      const p = this.presets.find(x => x.id === this.presetId);
+      return p ? `${p.labelW}×${p.labelH} mm, ${p.cols}×${p.rows}.` : "";
+    },
+
+    onLayoutChange(){
+      this.onChange();
+    },
+
+    applySeparator(){
+      if (this.sepChoice === "none") this.sep = "";
+      else if (this.sepChoice !== "custom") this.sep = this.sepChoice;
+      // custom keeps this.sep as typed
+    },
+
+    onChange(markDirty = true){
+      if (markDirty) this.dirty = true;
+      if (this.autoRefresh) this.regenerate();
+    },
+
+    applyPreset(recalcPaddingIfZero = true){
+      if (this.presetId === "custom") return;
+      const p = this.presets.find(x => x.id === this.presetId);
+      if (!p) return;
+
+      this.cols = p.cols; this.rows = p.rows;
+      this.labelW = p.labelW; this.labelH = p.labelH;
+
+      this.padX = p.padX ?? 0;
+      this.padY = p.padY ?? 0;
+      if (recalcPaddingIfZero && (this.padX === 0 && this.padY === 0)){
+        this.recalcPaddingCenter();
+      }
+
+      this.applyCssVars();
+    },
+
+    recalcPaddingCenter(){
+      const sheetW = 210, sheetH = 297;
+      const totalW = this.cols * this.labelW + (this.cols - 1) * this.gapX;
+      const totalH = this.rows * this.labelH + (this.rows - 1) * this.gapY;
+      this.padX = Math.max(0, (sheetW - totalW) / 2);
+      this.padY = Math.max(0, (sheetH - totalH) / 2);
+    },
+
+    applyCssVars(){
+      const root = document.documentElement.style;
+      root.setProperty("--cols", String(this.cols));
+      root.setProperty("--rows", String(this.rows));
+      root.setProperty("--label-w", `${this.labelW}mm`);
+      root.setProperty("--label-h", `${this.labelH}mm`);
+      root.setProperty("--gap-x", `${this.gapX}mm`);
+      root.setProperty("--gap-y", `${this.gapY}mm`);
+      root.setProperty("--pad-x", `${this.padX}mm`);
+      root.setProperty("--pad-y", `${this.padY}mm`);
+      root.setProperty("--offset-x", `${this.offsetX}mm`);
+      root.setProperty("--offset-y", `${this.offsetY}mm`);
+      root.setProperty("--text-size", `${this.textSizePt}pt`);
+    },
+
+    // --- content helpers ---
+    pad(n){
+      const s = String(n);
+      return this.zeros > 0 ? s.padStart(this.zeros, "0") : s;
+    },
+    qrValue(n){
+      return `${this.prefix}${this.pad(n)}`;
+    },
+    joinWithSep(a,b){
+      if (!a) return b;
+      if (!b) return a;
+      return this.sep ? `${a}${this.sep}${b}` : `${a}${b}`;
+    },
+    textValue(kind, n){
+      const num = this.pad(n);
+      const pre = this.prefix;
+      switch(kind){
+        case "none": return "";
+        case "prefix": return pre;
+        case "number": return num;
+        case "full": return `${pre}${num}`;
+        case "prefix_number": return this.joinWithSep(pre, num);
+        case "number_prefix": return this.joinWithSep(num, pre);
+        default: return num;
+      }
+    },
+
+    // --- Auto QR size in stack mode (mm) ---
+    computeAutoQrMmStack(n){
+      const pad = 0.6;       // .label padding
+      const gap = 0.6;       // .label-inner gap between qr/textblock
+      const lineGap = 0.4;   // .text-block gap
+
+      const t1 = this.textValue(this.line1, n);
+      const t2 = this.textValue(this.line2, n);
+      let lines = 0;
+      if (t1) lines++;
+      if (t2) lines++;
+      if (!t1 && !t2) lines = 1;
+
+      const ptToMm = 0.352777778;  // 1pt in mm
+      const lineH = this.textSizePt * ptToMm * 1.15;
+
+      const textH = lines * lineH + (lines > 1 ? (lines - 1) * lineGap : 0);
+
+      const availableH = this.labelH - (2 * pad) - gap - textH;
+      const availableW = this.labelW - (2 * pad);
+
+      const safety = 0.4; // mm
+      const size = Math.max(3, Math.min(availableH, availableW) - safety);
+
+      return Math.min(size, 25);
+    },
+
+    makeQrSvg(value){
+      const qr = qrcode(0, "M");
+      qr.addData(value);
+      qr.make();
+
+      const count = qr.getModuleCount();
+      const svgNS = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(svgNS, "svg");
+      svg.setAttribute("viewBox", `0 0 ${count} ${count}`);
+      svg.setAttribute("class", "qr-svg");
+      svg.setAttribute("shape-rendering", "crispEdges");
+
+      const bg = document.createElementNS(svgNS, "rect");
+      bg.setAttribute("x","0"); bg.setAttribute("y","0");
+      bg.setAttribute("width", String(count));
+      bg.setAttribute("height", String(count));
+      bg.setAttribute("fill","white");
+      svg.appendChild(bg);
+
+      for (let r=0; r<count; r++){
+        for (let c=0; c<count; c++){
+          if (qr.isDark(r,c)){
+            const rect = document.createElementNS(svgNS, "rect");
+            rect.setAttribute("x", String(c));
+            rect.setAttribute("y", String(r));
+            rect.setAttribute("width","1");
+            rect.setAttribute("height","1");
+            rect.setAttribute("fill","black");
+            svg.appendChild(rect);
+          }
+        }
+      }
+      return svg;
+    },
+
+    buildTextBlock(n){
+      const t1 = this.textValue(this.line1, n);
+      const t2 = this.textValue(this.line2, n);
+
+      const tb = document.createElement("div");
+      tb.className = "text-block " + (
+        this.layoutMode === "side"
+          ? (this.textAlign === "right" ? "t-right" : this.textAlign === "center" ? "t-center" : "t-left")
+          : "t-center"
+      );
+
+      const addLine = (txt) => {
+        if (!txt) return;
+        const d = document.createElement("div");
+        d.className = "label-text";
+        d.textContent = txt;
+        tb.appendChild(d);
+      };
+
+      addLine(t1);
+      addLine(t2);
+
+      if (!t1 && !t2){
+        const d = document.createElement("div");
+        d.className = "label-text";
+        d.textContent = this.pad(n);
+        tb.appendChild(d);
+      }
+
+      return tb;
+    },
+
+    buildLabelNode(n){
+      const label = document.createElement("div");
+      label.className = "label";
+
+      if (this.border) {
+        const isDark = document.documentElement.classList.contains("dark");
+        label.style.border = isDark
+          ? "0.25mm solid rgba(255,255,255,0.35)"
+          : "0.25mm solid rgba(0,0,0,0.45)";
+      }
+
+      const inner = document.createElement("div");
+      inner.className = "label-inner " + (this.layoutMode === "side" ? "layout-side" : "layout-stack");
+
+      const qrSvg = this.makeQrSvg(this.qrValue(n));
+      const textBlock = this.buildTextBlock(n);
+
+      if (this.layoutMode === "stack"){
+        const mm = this.computeAutoQrMmStack(n);
+        qrSvg.style.width = `${mm}mm`;
+        qrSvg.style.height = `${mm}mm`;
+      } else {
+        qrSvg.style.width = `${this.qrMmManual}mm`;
+        qrSvg.style.height = `${this.qrMmManual}mm`;
+      }
+
+      if (this.textPos === "before"){
+        inner.appendChild(textBlock);
+        inner.appendChild(qrSvg);
+      } else {
+        inner.appendChild(qrSvg);
+        inner.appendChild(textBlock);
+      }
+
+      label.appendChild(inner);
+      return label;
+    },
+
+    fitPreviewBox(){
+      const vp = this.$refs.previewViewport;
+      const stage = this.$refs.previewStage;
+      if (!vp || !stage) return;
+
+      requestAnimationFrame(() => {
+        const rect = stage.getBoundingClientRect();
+        const maxH = 650;
+        vp.style.height = Math.min(rect.height + 24, maxH) + "px";
+        vp.style.width = "100%";
+      });
+    },
+
+    regenerate(){
+      this.applyCssVars();
+
+      // Preview: ALWAYS up to 4x4
+      const preview = this.$refs.previewGrid;
+      if (preview){
+        preview.innerHTML = "";
+
+        const previewCols = Math.min(4, this.cols);
+        const previewRows = Math.min(4, this.rows);
+
+        preview.style.gridTemplateColumns = `repeat(${previewCols}, var(--label-w))`;
+        preview.style.gridTemplateRows = `repeat(${previewRows}, var(--label-h))`;
+        preview.style.columnGap = `var(--gap-x)`;
+        preview.style.rowGap = `var(--gap-y)`;
+
+        const count = previewCols * previewRows;
+        for (let i=0; i<count; i++){
+          preview.appendChild(this.buildLabelNode(this.start + i));
+        }
+
+        this.fitPreviewBox();
+      }
+
+      // Print sheet: full
+      const grid = document.getElementById("labelGrid");
+      if (grid){
+        grid.innerHTML = "";
+        const total = this.cols * this.rows;
+        for (let i=0; i<total; i++){
+          grid.appendChild(this.buildLabelNode(this.start + i));
+        }
+      }
+
+      this.dirty = false;
+    },
+
+    printNow(){
+      if (this.dirty) this.regenerate();
+      window.print();
+    },
+
+    async copyLink(){
+      try{
+        await navigator.clipboard.writeText(location.href);
+      } catch {
+        alert(this.lang === "de"
+          ? "Clipboard nicht verfügbar. Kopiere die URL aus der Adresszeile."
+          : "Clipboard not available. Copy the URL from the address bar.");
+      }
+    }
+  }
+}
+</script>
+</body>
+</html>
