@@ -1,0 +1,660 @@
+/* ===== Theme system (dark default) ===== */
+:root {
+  --bg: #0b0f19;
+  --panel: rgba(255, 255, 255, 0.06);
+  --panel2: rgba(255, 255, 255, 0.09);
+  --text: rgba(255, 255, 255, 0.92);
+  --muted: rgba(255, 255, 255, 0.62);
+  --border: rgba(255, 255, 255, 0.14);
+  --accent: #7c5cff;
+  --accent2: #36d399;
+
+  --radius: 14px;
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
+  --shadow2: 0 10px 28px rgba(0, 0, 0, 0.35);
+
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono",
+    "Courier New", monospace;
+  --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica,
+    Arial;
+
+  /* Print / Preview vars (defaults) */
+  --cols: 1;
+  --rows: 1;
+  --labelW: 100mm;
+  --labelH: 50mm;
+  --padX: 10mm;
+  --padY: 10mm;
+  --gapX: 0mm;
+  --gapY: 0mm;
+  --offX: 0mm;
+  --offY: 0mm;
+  --innerPad: 1mm;
+  --labelBorderW: 0.1mm;
+  --labelBorderC: rgba(0, 0, 0, 0.45);
+  --fontMm: 3.2mm;
+}
+
+[data-theme="light"] {
+  --bg: #f7f8fb;
+  --panel: #ffffff;
+  --panel2: #f2f4f8;
+  --text: rgba(10, 14, 20, 0.92);
+  --muted: rgba(10, 14, 20, 0.62);
+  --border: rgba(10, 14, 20, 0.12);
+  --shadow: 0 14px 40px rgba(10, 14, 20, 0.1);
+  --shadow2: 0 10px 28px rgba(10, 14, 20, 0.08);
+}
+
+[data-theme="matrix"] {
+  --bg: #000000;
+  --panel: rgba(0, 255, 70, 0.08);
+  --panel2: rgba(0, 255, 70, 0.12);
+  --text: #00ff41;
+  --muted: rgba(0, 255, 65, 0.6);
+  --border: rgba(0, 255, 65, 0.3);
+  --accent: #008F11;
+  --accent2: #00FF41;
+  --shadow: 0 14px 40px rgba(0, 50, 0, 0.45);
+  --shadow2: 0 10px 28px rgba(0, 50, 0, 0.35);
+  font-family: var(--mono);
+}
+
+[data-theme="navy"] {
+  --bg: #0a1929;
+  --panel: rgba(255, 255, 255, 0.05);
+  --panel2: rgba(255, 255, 255, 0.08);
+  --text: #e0e6ed;
+  --muted: #94a3b8;
+  --border: rgba(255, 255, 255, 0.12);
+  --accent: #fbbf24;
+  --accent2: #38bdf8;
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.4);
+  --shadow2: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: var(--sans);
+  color: var(--text);
+  background: radial-gradient(900px 500px at 20% -10%,
+      rgba(124, 92, 255, 0.24),
+      transparent 60%),
+    radial-gradient(900px 500px at 90% 10%,
+      rgba(54, 211, 153, 0.14),
+      transparent 55%),
+    radial-gradient(900px 500px at 50% 120%,
+      rgba(124, 92, 255, 0.1),
+      transparent 55%),
+    var(--bg);
+}
+
+[data-theme="cyber"] {
+  --bg: #050510;
+  --panel: rgba(255, 0, 110, 0.08);
+  --panel2: rgba(255, 0, 110, 0.12);
+  --text: #ff006e;
+  --muted: #8338ec;
+  --border: #3a86ff;
+  --accent: #ffbe0b;
+  --accent2: #fb5607;
+  --shadow: 0 0 25px rgba(255, 0, 110, 0.3);
+  --shadow2: 0 0 15px rgba(58, 134, 255, 0.3);
+  font-family: "Courier New", monospace;
+}
+
+[data-theme="paper"] {
+  --bg: #fdf6e3;
+  --panel: #eee8d5;
+  --panel2: #e4dec7;
+  --text: #36291f;
+  --muted: #8fa1b3;
+  --border: #d3cbb7;
+  --accent: #d33682;
+  --accent2: #b58900;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+  --shadow2: 0 4px 12px rgba(0, 0, 0, 0.03);
+  font-family: serif;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(10px);
+  background: color-mix(in oklab, var(--bg) 70%, transparent);
+  border-bottom: 1px solid var(--border);
+}
+
+.topbar {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  user-select: none;
+}
+
+.logo {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: var(--shadow2);
+}
+
+.brand h1 {
+  font-size: 14.5px;
+  margin: 0;
+  line-height: 1.1;
+  font-weight: 700;
+}
+
+.brand .sub {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+
+.header-controls {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  padding: 8px 10px;
+  border-radius: 999px;
+  box-shadow: var(--shadow2);
+  transition: all 0.2s ease;
+}
+
+.pill:hover {
+  border-color: color-mix(in oklab, var(--border), var(--text) 20%);
+}
+
+.pill label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.pill select,
+.pill button {
+  font: inherit;
+  font-size: 12px;
+  border: 0;
+  outline: none;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text);
+  padding: 0;
+  margin: 0;
+}
+
+.pill select {
+  padding-right: 4px;
+  /* for arrow if shown */
+}
+
+.pill button {
+  padding: 0 6px;
+  transition: color 0.15s;
+}
+
+.pill button:hover {
+  color: var(--accent2);
+}
+
+/* IMPORTANT: dropdown text colors in dark mode (and light) */
+select,
+input,
+textarea {
+  color: var(--text);
+  border: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel2) 80%, transparent);
+}
+
+option {
+  background: color-mix(in oklab, var(--bg) 88%, #0000);
+  color: var(--text);
+}
+
+[data-theme="light"] option {
+  background: #fff;
+  color: #111;
+}
+
+main {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 18px 16px 26px;
+  display: grid;
+  grid-template-columns: 420px 1fr;
+  gap: 16px;
+}
+
+@media (max-width: 980px) {
+  main {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background: color-mix(in oklab, var(--panel) 80%, transparent);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  height: fit-content;
+}
+
+.card h2 {
+  margin: 0;
+  padding: 14px 14px 10px;
+  font-size: 13px;
+  letter-spacing: 0.2px;
+  color: color-mix(in oklab, var(--text) 80%, var(--muted));
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel2) 80%, transparent);
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.card .body {
+  padding: 14px;
+}
+
+.grid {
+  display: grid;
+  gap: 10px;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.row3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 10px;
+}
+
+@media (max-width: 480px) {
+
+  .row,
+  .row3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.field label {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+input,
+select {
+  width: 100%;
+  border-radius: 12px;
+  padding: 10px 10px;
+  outline: none;
+  font: inherit;
+  font-size: 13px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+input:focus,
+select:focus {
+  border-color: color-mix(in oklab, var(--accent) 60%, var(--border));
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--accent) 25%, transparent);
+}
+
+.btns {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.btn {
+  border: 1px solid var(--border);
+  background: linear-gradient(180deg,
+      color-mix(in oklab, var(--panel2) 90%, transparent),
+      color-mix(in oklab, var(--panel) 90%, transparent));
+  color: var(--text);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 13px;
+  cursor: pointer;
+  box-shadow: var(--shadow2);
+  transition: transform 0.1s, filter 0.1s;
+}
+
+.btn:hover {
+  filter: brightness(1.1);
+}
+
+.btn.primary {
+  border-color: color-mix(in oklab, var(--accent) 35%, var(--border));
+  background: linear-gradient(180deg,
+      color-mix(in oklab, var(--accent) 25%, var(--panel2)),
+      color-mix(in oklab, var(--accent) 10%, var(--panel)));
+  color: white;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.mini {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 10px 0;
+}
+
+/* ===== Preview ===== */
+.previewWrap {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  height: calc(100vh - 100px);
+  /* slightly adjusted */
+  min-height: 600px;
+}
+
+@media (max-width: 980px) {
+  .previewWrap {
+    height: auto;
+    min-height: 600px;
+  }
+}
+
+.previewTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in oklab, var(--panel2) 80%, transparent);
+}
+
+.hint {
+  font-size: 12px;
+  color: var(--muted);
+  margin-left: auto;
+}
+
+.previewStage {
+  padding: 20px;
+  overflow: auto;
+  background: rgba(0, 0, 0, 0.1);
+}
+
+.stageInner {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-width: fit-content;
+}
+
+.previewFrame {
+  /* This wraps the scaled A4 paper */
+  /* border: 1px solid var(--border); */
+  /* border-radius: 14px; */
+  /* background: color-mix(in oklab, var(--panel2) 60%, transparent); */
+  padding: 0;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+/* We keep a single "paper" that is ALWAYS full A4 in mm.
+   We scale it down to fit the preview frame. */
+.paperViewport {
+  /* border-radius: 2px; */
+  /* A4 paper usually sharp */
+  overflow: hidden;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  transform-origin: top center;
+  /* border: 1px solid rgba(0,0,0,.08); */
+}
+
+.sheetA4 {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  background: #fff;
+}
+
+/* Full sheet grid (print + full preview) */
+.labelsGrid {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  padding: var(--padY) var(--padX);
+  grid-template-columns: repeat(var(--cols), var(--labelW));
+  grid-template-rows: repeat(var(--rows), var(--labelH));
+  column-gap: var(--gapX);
+  row-gap: var(--gapY);
+  transform: translate(var(--offX), var(--offY));
+}
+
+/* 4x4-only preview overlay (to satisfy “max 4 labels” mode) */
+
+
+.label {
+  position: relative;
+  overflow: hidden;
+  border-radius: 2.2mm;
+  /* or 0 depending on preference */
+  border: var(--labelBorderW) solid var(--labelBorderC);
+  background: #fff;
+  padding: var(--innerPad);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.content {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  gap: 0.4mm;
+  align-items: center;
+  justify-content: center;
+  display: flex;
+  gap: 0.4mm;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-family, var(--mono));
+  line-height: 1.1;
+  overflow: hidden;
+}
+
+.layout-row {
+  flex-direction: row;
+}
+
+.layout-row-rev {
+  flex-direction: row-reverse;
+}
+
+.layout-col {
+  flex-direction: column;
+}
+
+.layout-col-rev {
+  flex-direction: column-reverse;
+}
+
+.layout-qr-only .txt {
+  display: none;
+}
+
+.layout-qr-only .qr {
+  margin: 0 auto;
+}
+
+.txt {
+  min-width: 0;
+  max-width: 100%;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 800;
+  font-size: var(--fontMm);
+  color: #111;
+}
+
+.qr {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.qr img {
+  display: block;
+  image-rendering: pixelated;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%) translateY(20px);
+  background: color-mix(in oklab, var(--bg) 10%, var(--panel2));
+  border: 1px solid var(--accent);
+  padding: 12px 20px;
+  border-radius: 999px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  z-index: 999;
+  opacity: 0;
+  transition: opacity 0.3s, transform 0.3s;
+  pointer-events: none;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* ===== Print: show ONLY the print sheet ===== */
+@page {
+  size: A4;
+  margin: 0;
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  body {
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  header,
+  main,
+  .toast {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-wrap {
+    width: 210mm;
+    height: 297mm;
+    background: #fff;
+    position: relative;
+    /* ensure context */
+  }
+
+  .paperViewport {
+    transform: none !important;
+    box-shadow: none;
+  }
+
+  .label {
+    border: var(--labelBorderW) solid var(--labelBorderC) !important;
+  }
+}
+
+/* Hide content during calibration printing */
+body.printing-calibration .content {
+  display: none !important;
+}
+
+/* Force border during calibration, regardless of setting */
+@media print {
+  body.printing-calibration .label {
+    border: 0.1mm solid #000 !important;
+  }
+}
+
+.footer-credit {
+  margin-top: 16px;
+  font-size: 11px;
+  color: var(--muted);
+  opacity: 0.7;
+  text-align: center;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}

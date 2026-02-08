@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="de">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>ASN / QR Label Generator</title>
+
+  <!-- AlpineJS -->
+  <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+  <!-- QR -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+
+  <link rel="stylesheet" href="css/style.css" />
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Merriweather:wght@400;700&family=Oswald:wght@400;700&family=Playfair+Display:wght@400;700&family=Raleway:wght@400;700&family=Roboto:wght@400;700&display=swap"
+    rel="stylesheet">
+</head>
+
+<body data-theme="dark">
+  <div x-data="app()" x-init="init()">
+    <header>
+      <div class="topbar">
+        <div class="brand">
+          <div class="logo"></div>
+          <div>
+            <h1 x-text="t('title')"></h1>
+            <span class="sub" x-text="t('subtitle')"></span>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="pill">
+            <label x-text="t('language')"></label>
+            <select x-model="lang" @change="onLang()">
+              <option value="de">Deutsch</option>
+              <option value="en">English</option>
+            </select>
+          </div>
+
+          <div class="pill">
+            <label x-text="t('theme')"></label>
+            <select x-model="theme" @change="applyTheme()">
+              <option value="dark" x-text="t('themeDark')"></option>
+              <option value="light" x-text="t('themeLight')"></option>
+              <option value="matrix" x-text="t('themeMatrix')"></option>
+              <option value="navy" x-text="t('themeNavy')"></option>
+              <option value="cyber" x-text="t('themeCyber')"></option>
+              <option value="paper" x-text="t('themePaper')"></option>
+            </select>
+          </div>
+
+
+
+          <div class="pill">
+            <label x-text="t('auto')"></label>
+            <select x-model="autoRefresh">
+              <option :value="true" x-text="t('autoOn')"></option>
+              <option :value="false" x-text="t('autoOff')"></option>
+            </select>
+          </div>
+
+          <div class="pill">
+            <button @click="reset()" x-text="t('reset')"></button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- LEFT -->
+      <section class="card">
+        <h2 x-text="t('settings')"></h2>
+        <div class="body">
+          <div class="grid">
+            <div class="field">
+              <label x-text="t('preset')"></label>
+              <select x-model="presetId" @change="applyPreset(); scheduleRender(true)">
+                <template x-for="p in presets" :key="p.id">
+                  <option :value="p.id" x-text="p.name"></option>
+                </template>
+              </select>
+              <div class="mini" x-text="presetHint()"></div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('start')"></label>
+                <input type="number" min="0" step="1" x-model.number="startNum" @input="changed()" />
+              </div>
+              <div class="field">
+                <label x-text="t('count')"></label>
+                <input type="number" min="1" step="1" x-model.number="count" @input="changed()" />
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('prefix')"></label>
+                <input type="text" x-model="prefix" @input="changed()" />
+              </div>
+              <div class="field">
+                <label x-text="t('digits')"></label>
+                <input type="number" min="1" step="1" x-model.number="digits" @input="changed()" />
+              </div>
+            </div>
+
+            <div class="row3">
+              <div class="field">
+                <label x-text="t('sep')"></label>
+                <select x-model="sep" @change="changed()">
+                  <option value="" x-text="t('sepNone')"></option>
+                  <option value=".">.</option>
+                  <option value=",">,</option>
+                  <option value=":">:</option>
+                  <option value="-">-</option>
+                </select>
+              </div>
+              <div class="field">
+                <label x-text="t('prefixPos')"></label>
+                <select x-model="prefixPos" @change="changed()">
+                  <option value="before" x-text="t('before')"></option>
+                  <option value="after" x-text="t('after')"></option>
+                </select>
+              </div>
+              <div class="field">
+                <label x-text="t('numberPos')"></label>
+                <select x-model="numberPos" @change="changed()">
+                  <option value="afterPrefix" x-text="t('afterPrefix')"></option>
+                  <option value="beforePrefix" x-text="t('beforePrefix')"></option>
+                </select>
+              </div>
+            </div>
+
+            <div class="divider"></div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('layout')"></label>
+                <select x-model="layout" @change="changed(true)">
+                  <option value="col" x-text="t('layoutCol')"></option>
+                  <option value="col-rev" x-text="t('layoutColRev')"></option>
+                  <option value="row" x-text="t('layoutRow')"></option>
+                  <option value="row-rev" x-text="t('layoutRowRev')"></option>
+                  <option value="qr-only" x-text="t('layoutQrOnly')"></option>
+                </select>
+              </div>
+              <div class="field">
+                <label x-text="t('qrContent')"></label>
+                <select x-model="qrMode" @change="changed()">
+                  <option value="same" x-text="t('qrSame')"></option>
+                  <option value="numberOnly" x-text="t('qrNumber')"></option>
+                  <option value="custom" x-text="t('qrCustom')"></option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field">
+              <label x-text="t('qrTemplate')"></label>
+              <input type="text" x-model="qrCustom" @input="changed()" />
+              <div class="mini" x-text="t('tplHint')"></div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('colorQr')"></label>
+                <input type="color" x-model="qrColor" @input="changed()" style="height:40px; padding:2px;" />
+              </div>
+              <div class="field">
+                <label x-text="t('colorText')"></label>
+                <input type="color" x-model="textColor" @input="changed()" style="height:40px; padding:2px;" />
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('fontMm')"></label>
+                <input type="number" min="1" step="0.1" x-model.number="fontMm" @input="changed(true)" />
+              </div>
+              <div class="field">
+                <label x-text="t('fontFamily')"></label>
+                <select x-model="fontFamily" @change="changed(true)">
+                  <option value="sans-serif">Sans Serif (System)</option>
+                  <option value="'Roboto', sans-serif">Roboto</option>
+                  <option value="'Lato', sans-serif">Lato</option>
+                  <option value="'Raleway', sans-serif">Raleway</option>
+                  <option value="'Oswald', sans-serif">Oswald</option>
+                  <option value="serif">Serif (System)</option>
+                  <option value="'Merriweather', serif">Merriweather</option>
+                  <option value="'Playfair Display', serif">Playfair Display</option>
+                  <option value="monospace">Monospace (System)</option>
+                  <option value="'Courier New', monospace">Courier New</option>
+                  <option value="cursive">Handwritten</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('innerPadMm')"></label>
+                <input type="number" min="0" step="0.1" x-model.number="innerPadMm" @input="changed(true)" />
+              </div>
+            </div>
+
+            <div class="row">
+              <div class="field">
+                <label x-text="t('borderMm')"></label>
+                <select x-model.number="borderMm" @change="changed(true)">
+                  <option :value="0">0</option>
+                  <option :value="0.1">0.1</option>
+                  <option :value="0.2">0.2</option>
+                  <option :value="0.3">0.3</option>
+                </select>
+              </div>
+              <div class="field">
+                <label x-text="t('offsetX')"></label>
+                <input type="number" step="0.1" x-model.number="offsetX" @input="changed(true)" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label x-text="t('offsetY')"></label>
+              <input type="number" step="0.1" x-model.number="offsetY" @input="changed(true)" />
+              <div class="mini" x-text="t('offsetHint')"></div>
+            </div>
+
+            <div class="btns">
+              <button class="btn primary" @click="renderNow()" x-text="t('render')"></button>
+              <button class="btn" @click="printNow()" x-text="t('print')"></button>
+              <button class="btn" @click="calibrationNow()" x-text="t('calibration')"></button>
+            </div>
+
+            <div class="mini" x-text="t('printHint')"></div>
+            <div class="footer-credit" x-text="t('credit')"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT -->
+      <section class="card previewWrap">
+        <div class="previewTop">
+          <div class="mini" x-text="t('previewTitle')"></div>
+          <div class="hint" x-text="t('previewHintA4')"></div>
+        </div>
+
+        <div class="previewStage">
+          <div class="stageInner">
+            <div class="previewFrame" x-ref="previewFrame">
+              <!-- viewport: scaled full A4 -->
+              <div class="paperViewport" x-ref="paperViewport">
+                <div class="sheetA4" x-ref="sheetA4">
+                  <div class="labelsGrid" x-ref="labelsGrid"></div>
+
+                  <!-- zoom overlay -->
+
+                </div>
+              </div>
+
+              <div class="mini" style="margin-top: 8px" x-text="previewInfo()"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- PRINT DOM -->
+    <div class="print-only">
+      <div class="print-wrap">
+        <div class="sheetA4">
+          <div class="labelsGrid" id="printGrid"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+
+</html>
